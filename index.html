@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#a83f2d"><title>在线点菜</title>
+<style>
+:root{--red:#a83f2d;--cream:#fffaf4;--ink:#29231f;--muted:#8b8179;--line:#eee5dc;--green:#397653}
+*{box-sizing:border-box}body{margin:0;background:#f5f1ec;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
+header{background:var(--red);color:#fff;padding:22px 18px 18px;position:sticky;top:0;z-index:3;box-shadow:0 2px 10px #0001}
+.head{max-width:760px;margin:auto;display:flex;justify-content:space-between;align-items:center}.brand{font-size:22px;font-weight:800}.sub{font-size:12px;opacity:.85;margin-top:5px}
+button{border:0;border-radius:12px;padding:10px 14px;font-weight:650;cursor:pointer;font-size:14px}.admin-toggle{background:#ffffff22;color:white;border:1px solid #ffffff66}
+main{max-width:760px;margin:0 auto;padding:14px 14px 100px}.notice{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--muted);font-size:13px;margin-bottom:14px}
+.tabs{display:flex;gap:8px;overflow:auto;padding:3px 0 13px}.tab{white-space:nowrap;background:#fff;color:#645950;border:1px solid var(--line)}.tab.active{background:var(--red);color:#fff;border-color:var(--red)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.item{background:#fff;border-radius:16px;overflow:hidden;border:1px solid var(--line);display:flex;flex-direction:column}
+.foodpic{height:125px;background:linear-gradient(135deg,#f4e3d3,#e9c7ae);display:grid;place-items:center;font-size:42px;color:#a77b60}
+.foodpic img{width:100%;height:100%;object-fit:cover}.info{padding:11px;display:flex;flex-direction:column;gap:6px;flex:1}.name{font-weight:750}.desc{font-size:12px;color:var(--muted);min-height:16px}.bottom{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:5px}.price{color:var(--red);font-weight:800;font-size:17px}.add,.primary{background:var(--red);color:#fff}.qty{display:flex;align-items:center;gap:10px}.qty button{background:#f5e9e3;color:var(--red);padding:5px 10px}
+.cartbar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:11px max(14px,calc((100vw - 732px)/2));display:flex;align-items:center;justify-content:space-between;z-index:4}.total small{display:block;color:var(--muted);font-size:12px}.total strong{font-size:20px;color:var(--red)}
+.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}.panel h3{margin:0 0 12px}.field{display:grid;gap:6px;margin:10px 0}.field label{font-size:13px;color:#625850}.field input,.field textarea,.field select{width:100%;border:1px solid #ddd2c8;border-radius:10px;padding:11px;font:inherit;background:#fff}.field textarea{min-height:70px;resize:vertical}.actions{display:flex;gap:8px;flex-wrap:wrap}.secondary{background:#f2ebe5;color:#55483f}.danger{background:#fae9e5;color:#a83222}.hidden{display:none!important}.modal{position:fixed;inset:0;background:#0007;z-index:8;display:flex;align-items:flex-end;justify-content:center}.sheet{background:#fff;width:min(100%,620px);max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px}.sheet h2{margin-top:0}.orderline{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}.hint{font-size:12px;color:var(--muted);line-height:1.6}.admin-row{border-top:1px solid var(--line);padding:12px 0;display:flex;justify-content:space-between;gap:10px;align-items:center}.admin-row small{display:block;color:var(--muted);margin-top:4px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(3,1fr)}.foodpic{height:145px}}
+</style></head>
+<body>
+<header><div class="head"><div><div class="brand" id="shopTitle">家常小馆 · 在线点菜</div><div class="sub">选好菜品，提交订单即可</div></div><button class="admin-toggle" onclick="toggleAdmin()">菜单管理</button></div></header>
+<main>
+<div class="notice">欢迎点菜！以下为示例菜单，你可以在「菜单管理」中改成自己的菜品。</div>
+<section id="customer">
+<div class="tabs" id="tabs"></div><div class="grid" id="menu"></div>
+</section>
+<section id="admin" class="hidden">
+<div class="panel"><h3>菜单管理</h3><div class="field"><label>店铺/菜单标题</label><input id="titleInput" placeholder="例如：周末聚餐菜单"></div><div class="actions"><button class="primary" onclick="saveTitle()">保存标题</button><button class="secondary" onclick="newDish()">＋ 添加菜品</button></div><div id="adminList"></div></div>
+<div class="panel"><h3>菜单备份与迁移</h3><div class="actions"><button class="secondary" onclick="exportMenu()">导出菜单 JSON</button><button class="secondary" onclick="document.getElementById('importFile').click()">导入菜单 JSON</button><input id="importFile" type="file" accept="application/json" class="hidden" onchange="importMenu(event)"></div><p class="hint">菜单保存在当前浏览器。换设备前请导出 JSON，再在新设备导入。静态网页没有跨设备同步能力。</p></div>
+<div class="panel"><h3>本机订单记录</h3><div class="actions"><button class="secondary" onclick="exportOrders()">导出订单 CSV</button><button class="danger" onclick="clearOrders()">清空订单</button></div><div id="orders"></div><p class="hint">订单只保存在提交订单的那台设备/浏览器里，商家无法从另一台设备自动收到订单。</p></div>
+</section>
+</main>
+<div class="cartbar"><div class="total"><small id="cartCount">已选 0 件</small><strong id="cartTotal">¥0.00</strong></div><button class="primary" onclick="openCheckout()">提交订单</button></div>
+<div id="modal" class="modal hidden" onclick="if(event.target===this)closeCheckout()"><div class="sheet"><h2>确认订单</h2><div id="checkoutItems"></div><div class="field"><label>称呼</label><input id="customerName" placeholder="怎么称呼你（选填）"></div><div class="field"><label>备注</label><textarea id="customerNote" placeholder="口味、用餐时间或其他备注"></textarea></div><div class="actions"><button class="secondary" onclick="closeCheckout()">继续选菜</button><button class="primary" onclick="submitOrder()">确认提交</button></div><p class="hint">提示：此版本只在当前浏览器保存订单，不会自动通知菜单管理者。</p></div></div>
+<script>
+const seed=[
+{id:1,name:"红烧肉",category:"招牌菜",price:38,desc:"软糯入味，示例菜品",emoji:"🥩",image:"",available:true},
+{id:2,name:"糖醋里脊",category:"招牌菜",price:32,desc:"酸甜可口",emoji:"🍖",image:"",available:true},
+{id:3,name:"宫保鸡丁",category:"热菜",price:28,desc:"香辣下饭",emoji:"🍗",image:"",available:true},
+{id:4,name:"鱼香肉丝",category:"热菜",price:26,desc:"经典家常味",emoji:"🥘",image:"",available:true},
+{id:5,name:"蒜蓉青菜",category:"素菜",price:18,desc:"清爽解腻",emoji:"🥬",image:"",available:true},
+{id:6,name:"番茄蛋汤",category:"汤品",price:16,desc:"两人份",emoji:"🍲",image:"",available:true}
+];
+let dishes=JSON.parse(localStorage.getItem("menuDishes")||"null")||seed;
+let orders=JSON.parse(localStorage.getItem("menuOrders")||"[]"),cart={},category="全部";
+let title=localStorage.getItem("menuTitle")||"家常小馆 · 在线点菜";
+function persist(){localStorage.setItem("menuDishes",JSON.stringify(dishes))}
+function money(n){return "¥"+Number(n).toFixed(2)}
+function safe(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function render(){document.getElementById("shopTitle").textContent=title;let cats=["全部",...new Set(dishes.filter(x=>x.available).map(x=>x.category||"其他"))];if(!cats.includes(category))category="全部";
+document.getElementById("tabs").innerHTML=cats.map(c=>`<button class="tab ${c===category?'active':''}" onclick="category='${safe(c)}';render()">${safe(c)}</button>`).join("");
+let list=dishes.filter(x=>x.available&&(category==="全部"||x.category===category));
+document.getElementById("menu").innerHTML=list.length?list.map(d=>`<article class="item"><div class="foodpic">${d.image?`<img src="${d.image}" alt="">`:safe(d.emoji||"🍽️")}</div><div class="info"><div class="name">${safe(d.name)}</div><div class="desc">${safe(d.desc||"")}</div><div class="bottom"><span class="price">${money(d.price)}</span>${cart[d.id]?`<div class="qty"><button onclick="changeQty(${d.id},-1)">−</button><b>${cart[d.id]}</b><button onclick="changeQty(${d.id},1)">＋</button></div>`:`<button class="add" onclick="changeQty(${d.id},1)">＋</button>`}</div></div></article>`).join(""):'<div class="notice">这个分类暂时没有菜品。</div>';
+let count=Object.values(cart).reduce((a,b)=>a+b,0),sum=dishes.reduce((a,d)=>a+(cart[d.id]||0)*Number(d.price),0);document.getElementById("cartCount").textContent=`已选 ${count} 件`;document.getElementById("cartTotal").textContent=money(sum)}
+function changeQty(id,n){cart[id]=(cart[id]||0)+n;if(cart[id]<=0)delete cart[id];render()}
+function toggleAdmin(){document.getElementById("customer").classList.toggle("hidden");document.getElementById("admin").classList.toggle("hidden");if(!document.getElementById("admin").classList.contains("hidden"))renderAdmin()}
+function renderAdmin(){document.getElementById("titleInput").value=title;document.getElementById("adminList").innerHTML=dishes.map(d=>`<div class="admin-row"><div><b>${safe(d.name)}</b><small>${safe(d.category)} · ${money(d.price)} · ${d.available?'上架':'下架'}</small></div><div class="actions"><button class="secondary" onclick="editDish(${d.id})">编辑</button><button class="secondary" onclick="toggleDish(${d.id})">${d.available?'下架':'上架'}</button><button class="danger" onclick="deleteDish(${d.id})">删除</button></div></div>`).join("");renderOrders()}
+function saveTitle(){title=document.getElementById("titleInput").value.trim()||"在线点菜";localStorage.setItem("menuTitle",title);render();alert("标题已保存")}
+function newDish(){editDish(null)}
+function editDish(id){let d=dishes.find(x=>x.id===id)||{id:Date.now(),name:"",category:"热菜",price:0,desc:"",emoji:"🍽️",image:"",available:true};let name=prompt("菜品名称",d.name);if(name===null)return;if(!name.trim()){alert("菜品名称不能为空");return}let price=prompt("价格（数字）",d.price);if(price===null)return;if(!Number.isFinite(Number(price))||Number(price)<0){alert("请输入有效价格");return}let cat=prompt("分类",d.category)||"其他";let desc=prompt("菜品描述",d.desc)||"";let emoji=prompt("没有图片时显示的表情",d.emoji||"🍽️")||"🍽️";if(id){Object.assign(d,{name:name.trim(),price:Number(price),category:cat,desc,emoji})}else dishes.push({...d,name:name.trim(),price:Number(price),category:cat,desc,emoji});persist();render();renderAdmin()}
+function toggleDish(id){let d=dishes.find(x=>x.id===id);d.available=!d.available;persist();render();renderAdmin()}
+function deleteDish(id){if(confirm("确定删除这道菜？")){dishes=dishes.filter(x=>x.id!==id);delete cart[id];persist();render();renderAdmin()}}
+function exportMenu(){let blob=new Blob([JSON.stringify({title,dishes},null,2)],{type:"application/json"});download(blob,"menu-backup.json")}
+function importMenu(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.dishes))throw 0;dishes=x.dishes;title=x.title||title;localStorage.setItem("menuTitle",title);persist();render();renderAdmin();alert("菜单导入成功")}catch{alert("文件格式不正确")}};r.readAsText(f);e.target.value=""}
+function openCheckout(){let entries=dishes.filter(d=>cart[d.id]);if(!entries.length){alert("请先选择菜品");return}document.getElementById("checkoutItems").innerHTML=entries.map(d=>`<div class="orderline"><span>${safe(d.name)} × ${cart[d.id]}</span><b>${money(d.price*cart[d.id])}</b></div>`).join("")+`<div class="orderline"><b>合计</b><b>${money(entries.reduce((s,d)=>s+d.price*cart[d.id],0))}</b></div>`;document.getElementById("modal").classList.remove("hidden")}
+function closeCheckout(){document.getElementById("modal").classList.add("hidden")}
+function submitOrder(){let items=dishes.filter(d=>cart[d.id]).map(d=>({name:d.name,price:Number(d.price),qty:cart[d.id]}));if(!items.length)return;let order={id:Date.now(),time:new Date().toLocaleString(),name:document.getElementById("customerName").value,note:document.getElementById("customerNote").value,items,total:items.reduce((s,x)=>s+x.price*x.qty,0)};orders.unshift(order);localStorage.setItem("menuOrders",JSON.stringify(orders));cart={};document.getElementById("customerName").value="";document.getElementById("customerNote").value="";closeCheckout();render();alert("订单已保存在当前浏览器。此静态版本不会自动发送给商家。")}
+function renderOrders(){document.getElementById("orders").innerHTML=orders.length?orders.map(o=>`<div class="admin-row"><div><b>订单 ${o.id}</b><small>${safe(o.time)} · ${safe(o.name||"未填写称呼")} · ${o.items.map(i=>safe(i.name)+"×"+i.qty).join("、")}</small><small>${safe(o.note||"无备注")}</small></div><b>${money(o.total)}</b></div>`).join(""):'<p class="hint">暂无本机订单记录。</p>'}
+function exportOrders(){let rows=[["订单号","时间","称呼","菜品","备注","总价"],...orders.map(o=>[o.id,o.time,o.name,o.items.map(i=>`${i.name}×${i.qty}`).join("；"),o.note,o.total])];let csv="\ufeff"+rows.map(r=>r.map(x=>'"'+String(x??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");download(new Blob([csv],{type:"text/csv;charset=utf-8"}),"orders.csv")}
+function clearOrders(){if(confirm("确定清空本机全部订单？")){orders=[];localStorage.setItem("menuOrders","[]");renderOrders()}}
+function download(blob,name){let a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
+render();
+</script></body></html>
